@@ -34,6 +34,10 @@ ARTIFACTS = HERE / "artifacts"
 CORPUS_PATH = HERE.parent / "pt01" / "corpus.txt"
 DEFAULT_BPE = HERE.parent / "pt01" / "artifacts" / "bpe.json"
 WORD_RE = re.compile(r"[а-я]+(?:-[а-я]+)*")
+CORPUS_URL = (
+    "https://raw.githubusercontent.com/nevmenandr/word2vec-russian-novels/"
+    "master/books_before/WarAndPeace.txt"
+)
 
 # --- гиперпараметры (полный режим)
 SEED = 0
@@ -62,6 +66,19 @@ FAST_GEN_TOKENS = 40
 
 
 # ---------------------------------------------------------------- данные
+
+def ensure_corpus(path: Path) -> None:
+    """В CI pt01 и pt02 гоняются разными джобами, поэтому корпус может отсутствовать:
+    скачиваем его сами, если файла нет (в репозиторий он не кладётся)."""
+    if path.exists() and path.stat().st_size > 1_000_000:
+        return
+    import urllib.request
+
+    print(f"скачиваю корпус → {path.name}", flush=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(CORPUS_URL, timeout=120) as r:
+        path.write_bytes(r.read())
+
 
 def read_words(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8", errors="replace").lower().replace("ё", "е")
@@ -305,6 +322,7 @@ def main() -> None:
 
     # --- данные
     print("[1/6] читаю корпус и токенизатор", flush=True)
+    ensure_corpus(CORPUS_PATH)
     words = read_words(CORPUS_PATH)
     merges, ranks = load_merges(args.bpe)
     cut = int(len(words) * 0.9)
